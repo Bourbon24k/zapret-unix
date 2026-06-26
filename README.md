@@ -1,5 +1,7 @@
 # zapret-unix
 
+[English](README.md) | [Русский](README.ru.md)
+
 DPI bypass for Discord and YouTube on macOS, Linux and BSD — a Unix port of
 [Flowseal/zapret-discord-youtube](https://github.com/Flowseal/zapret-discord-youtube), built on
 top of [bol-van/zapret](https://github.com/bol-van/zapret) (the engine `winws.exe` itself is a
@@ -34,12 +36,13 @@ git clone <this repo> zapret-unix && cd zapret-unix
 
 This installs build dependencies (Xcode CLT on macOS, build-essential + libnetfilter-queue-dev on
 Linux), `gum` (for the dashboard), clones+builds `bol-van/zapret` from source, and symlinks the
-`zapret` command onto your `PATH`.
+`zapret` (and `zapret-unix`, same thing) command onto your `PATH`.
 
 ## Usage
 
 ```sh
 zapret                  # interactive dashboard
+zapret autofix          # try strategies automatically until Discord/YouTube work
 zapret start            # start with the recommended strategy
 zapret strategy list    # see available strategies for your OS
 zapret strategy use general-alt
@@ -48,6 +51,10 @@ zapret stop
 zapret logs -f
 zapret doctor           # diagnostics
 ```
+
+If you don't want to think about which strategy to pick, just run `zapret autofix` — it cycles
+through every strategy, probes Discord/YouTube/Discord CDN for each, and keeps the first one that
+fully works (or the best-scoring one if none do).
 
 If a strategy stops working (DPI strategies degrade over time as providers update their
 equipment), try another one from `zapret strategy list` — same idea as switching `general*.bat`
