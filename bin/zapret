@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+# zapret-unix CLI — DPI bypass for Discord/YouTube on macOS/Linux/BSD.
+# Run with no arguments to launch the interactive dashboard.
+set -euo pipefail
+
+zu_self="${BASH_SOURCE[0]}"
+while [ -L "$zu_self" ]; do
+  link="$(readlink "$zu_self")"
+  case "$link" in
+    /*) zu_self="$link" ;;
+    *) zu_self="$(dirname "$zu_self")/$link" ;;
+  esac
+done
+ZU_REPO_ROOT="$(cd "$(dirname "$zu_self")/.." && pwd)"
+export ZU_REPO_ROOT
+
+# shellcheck source=../lib/os.sh
+source "$ZU_REPO_ROOT/lib/os.sh"
+# shellcheck source=../lib/engine.sh
+source "$ZU_REPO_ROOT/lib/engine.sh"
+# shellcheck source=../lib/strategies.sh
+source "$ZU_REPO_ROOT/lib/strategies.sh"
+# shellcheck source=../lib/lists.sh
+source "$ZU_REPO_ROOT/lib/lists.sh"
+# shellcheck source=../lib/tui.sh
+source "$ZU_REPO_ROOT/lib/tui.sh"
+
+zu_engine_init_dirs
+zu_lists_init
+
+zu_usage() {
+  cat <<'USAGE'
+zapret — обход блокировок Discord/YouTube для macOS/Linux/BSD
+
+Команды:
+  zapret                      открыть интерфейс управления (рекомендуется)
+  zapret install               установить и собрать движок
+  zapret autofix                подобрать рабочую стратегию автоматически
+  zapret start [стратегия]      включить обход (по умолчанию — последняя/рекомендуемая)
+  zapret stop                   выключить обход
+  zapret restart [стратегия]    перезапустить, можно сразу со сменой стратегии
+  zapret status                  показать текущее состояние
+  zapret strategy list           показать доступные стратегии
+  zapret strategy use <имя>      переключиться на стратегию
+  zapret logs [-f]               показать журнал (-f — смотреть в реальном времени)
+  zapret lists update             обновить списки доменов из репозитория
+  zapret lists edit-user          отредактировать свои списки в $EDITOR
+  zapret autostart on|off         включить/выключить автозапуск при входе в систему
+  zapret doctor                   диагностика
+  zapret uninstall                 удалить движок и состояние
+
+Если не знаете, что выбрать — просто запустите 'zapret' без аргументов.
+USAGE
+}
+
+cmd="${1:-}"
+[ $# -gt 0 ] && shift || true
+
+case "$cmd" in
+  "")
+    zu_tui_main
+    ;;
+  install)
+    zu_engine_build
+    zu_lists_init
+    echo "Готово. Дальше: zapret autofix  (или просто 'zapret' для интерфейса)"
+    ;;
+  autofix)
+    zu_engine_autofix
+    ;;
+  start)
+    strategy="${1:-$(cat "$ZU_STATE/active-strategy" 2>/dev/null || zu_strategy_recommended)}"
+    zu_engine_start "$strategy"
+    ;;
+  stop)
+    zu_engine_stop
+    ;;
+  restart)
+    zu_engine_restart "${1:-}"
+    ;;
+  status)
+    zu_engine_status
+    ;;
+  strategy)
+    sub="${1:-list}"; shift || true
+    case "$sub" in
+      list) zu_strategy_list ;;
+      use) zu_strategy_use "${1:?strategy name required}" ;;
+      *) echo "zapret-unix: unknown 'strategy $sub'" >&2; exit 1 ;;
+    esac
+    ;;
+  logs)
+    zu_engine_logs "${1:-}"
+    ;;
+  lists)
+    sub="${1:-}"; shift || true
+    case "$sub" in
+      update) zu_lists_update ;;
+      edit-user) zu_lists_edit_user ;;
+      *) echo "zapret-unix: usage: zapret lists update|edit-user" >&2; exit 1 ;;
+    esac
+    ;;
+  autostart)
+    source "$ZU_REPO_ROOT/lib/autostart.sh"
+    zu_autostart_set "${1:?on|off required}"
+    ;;
+  doctor)
+    source "$ZU_REPO_ROOT/lib/doctor.sh"
+    zu_doctor_run
+    ;;
+  uninstall)
+    rm -rf "$ZU_PREFIX"
+    echo "Удалено: $ZU_PREFIX"
+    ;;
+  -h|--help|help)
+    zu_usage
+    ;;
+  *)
+    echo "Неизвестная команда: '$cmd'" >&2
+    zu_usage
+    exit 1
+    ;;
+esac
